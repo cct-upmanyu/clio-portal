@@ -61,7 +61,7 @@ function MatterRow({ matter, onInvite, onEdit, onSetStatus }) {
   return (
     <li className={`flex items-start gap-3 py-3 transition-colors max-sm:gap-2.5 max-sm:py-2.5 lg:px-3 lg:hover:bg-subtle/70 ${columns}`}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Link to={`/matters/${matter.id}`} className="truncate text-sm font-medium hover:text-brand">{matter.number} · {matter.name}</Link>
+        <Link to={`/matters/${matter.id}`} className="truncate text-sm font-medium hover:text-brand">{matter.name}</Link>
         <span className="truncate text-[13px] text-muted">{matter.attorney} · Opened {opened(matter)}</span>
         <span className="mt-1.5 flex flex-col gap-1.5 max-sm:mt-1 max-sm:gap-1 lg:hidden">
           <Clients contacts={matter.contacts} />
@@ -76,10 +76,10 @@ function MatterRow({ matter, onInvite, onEdit, onSetStatus }) {
       <span className="hidden text-[13px] text-muted lg:block">{opened(matter)}</span>
       <span className="hidden lg:block"><StatusPill status={matter.status} /></span>
       <RowMenu
-        label={`Actions for ${matter.number} · ${matter.name}`}
+        label={`Actions for ${matter.name}`}
         items={[
           { label: 'Edit details', icon: EditIcon, onSelect: () => onEdit(matter) },
-          ...(canInvite ? [{ label: 'Invite a client', icon: UserPlusIcon, onSelect: () => onInvite(matter.crmMatterId, `${matter.number} · ${matter.name}`) }] : []),
+          ...(canInvite ? [{ label: 'Invite a client', icon: UserPlusIcon, onSelect: () => onInvite(matter.crmMatterId, matter.name) }] : []),
           closed
             ? { label: 'Reopen matter', icon: RefreshIcon, onSelect: () => onSetStatus(matter, 'Open') }
             : { label: 'Mark as closed', icon: LockIcon, tone: 'danger', onSelect: () => onSetStatus(matter, 'Closed') },
@@ -101,7 +101,7 @@ function Matters() {
   const [closeTarget, setCloseTarget] = useState(null)
   const [updateMatter, { isLoading: updating }] = useUpdateMatterMutation()
 
-  const label = (matter) => `${matter.number} · ${matter.name}`
+  const label = (matter) => matter.name
   const failed = (title, err) => {
     if (!isHandledGlobally(err)) toast.error(title, { description: err?.data?.message || 'Please try again.' })
   }

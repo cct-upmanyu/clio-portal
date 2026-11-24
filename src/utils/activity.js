@@ -47,7 +47,10 @@ export function describeActivity(event, { inMatter = false, viewer = 'firm' } = 
     case 'matter.contact_removed':
       return { icon: UserXIcon, module: 'access', text: [actor, ' removed ', subject, ...fromMatter] }
     case 'matter.updated': {
-      const FIELD_LABELS = { name: 'name', openedOn: 'opened date', stage: 'stage', status: 'status' }
+      const FIELD_LABELS = {
+        name: 'name', number: 'matter number', openedOn: 'opened date', stage: 'stage', status: 'status',
+        practiceArea: 'practice area', firmName: 'firm name', responsibleAttorney: 'responsible attorney', oneDriveDriveId: 'OneDrive drive', oneDriveFolderId: 'OneDrive folder',
+      }
       const changes = (event.details?.changes || []).map((c) => `${FIELD_LABELS[c.field] || c.field} to ${c.to ?? 'none'}`).join(' and ')
       return { icon: EditIcon, module: 'other', text: [actor, changes ? ` changed the ${changes}` : ' updated the matter', ...onMatter] }
     }
