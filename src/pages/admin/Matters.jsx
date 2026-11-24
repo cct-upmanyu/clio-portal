@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import EmptyState from '../../components/ui/EmptyState'
 import Page from '../../components/ui/Page'
 import Pagination from '../../components/ui/Pagination'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
 import Tabs from '../../components/ui/Tabs'
-import { CalendarIcon, CheckCircleIcon, MattersIcon, TimelineIcon, UserPlusIcon, UsersIcon } from '../../components/ui/icons'
+import { CalendarIcon, CheckCircleIcon, EditIcon, LockIcon, MattersIcon, RefreshIcon, TimelineIcon, UserPlusIcon, UsersIcon } from '../../components/ui/icons'
+import EditMatterDialog from '../../components/admin/EditMatterDialog'
 import InviteUserDialog from '../../components/admin/InviteUserDialog'
 import RowMenu from '../../components/admin/RowMenu'
 import ListSkeleton from '../../components/admin/ListSkeleton'
@@ -15,10 +17,21 @@ import SearchField from '../../components/admin/SearchField'
 import { toAdminMatter } from '../../hooks/useAdminMatters'
 import { useInviteUser } from '../../hooks/useInviteUser'
 import { PER_PAGE_OPTIONS, usePageParams } from '../../hooks/usePageParams'
-import { useGetAdminMattersQuery } from '../../redux/api/adminApi'
+import { useGetAdminMattersQuery, useUpdateMatterMutation } from '../../redux/api/adminApi'
+import { isHandledGlobally } from '../../redux/api/baseApi'
 import { formatDay } from '../../utils/dates'
+import { MATTER_STATUSES as STATUSES, stageColor } from '../../utils/matterStages'
+import { toast } from '../../utils/toast'
 
-const STATUSES = ['Open', 'Pending', 'Closed']
+function Stage({ stage }) {
+  if (!stage || stage === '—') return <span className="text-muted">—</span>
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: stageColor(stage) }} />
+      <span className="truncate">{stage}</span>
+    </span>
+  )
+}
 const SEARCH_DELAY_MS = 300
 const opened = (matter) => (matter.openedOn ? formatDay(matter.openedOn) : '—')
 const HEADINGS = [
@@ -42,8 +55,9 @@ function Clients({ contacts }) {
   )
 }
 
-function MatterRow({ matter, onInvite }) {
-  const canInvite = matter.status !== 'Closed'
+function MatterRow({ matter, onInvite, onEdit, onSetStatus }) {
+  const closed = matter.status === 'Closed'
+  const canInvite = !closed
   return (
     <li className={`flex items-start gap-3 py-3 transition-colors max-sm:gap-2.5 max-sm:py-2.5 lg:px-3 lg:hover:bg-subtle/70 ${columns}`}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -53,18 +67,22 @@ function MatterRow({ matter, onInvite }) {
           <Clients contacts={matter.contacts} />
           <span className="flex items-center gap-3 text-[13px] text-muted">
             <StatusPill status={matter.status} />
-            {matter.stage}
+            <Stage stage={matter.stage} />
           </span>
         </span>
       </div>
       <span className="hidden min-w-0 lg:flex"><Clients contacts={matter.contacts} /></span>
-      <span className="hidden text-sm text-body lg:block">{matter.stage}</span>
+      <span className="hidden min-w-0 text-sm text-body lg:flex"><Stage stage={matter.stage} /></span>
       <span className="hidden text-[13px] text-muted lg:block">{opened(matter)}</span>
       <span className="hidden lg:block"><StatusPill status={matter.status} /></span>
       <RowMenu
         label={`Actions for ${matter.number} · ${matter.name}`}
         items={[
+          { label: 'Edit details', icon: EditIcon, onSelect: () => onEdit(matter) },
           ...(canInvite ? [{ label: 'Invite a client', icon: UserPlusIcon, onSelect: () => onInvite(matter.crmMatterId, `${matter.number} · ${matter.name}`) }] : []),
+          closed
+            ? { label: 'Reopen matter', icon: RefreshIcon, onSelect: () => onSetStatus(matter, 'Open') }
+            : { label: 'Mark as closed', icon: LockIcon, tone: 'danger', onSelect: () => onSetStatus(matter, 'Closed') },
         ]}
       />
     </li>
@@ -79,6 +97,40 @@ function Matters() {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const { page, perPage, setPage, setPerPage } = usePageParams()
+  const [editing, setEditing] = useState(null)
+  const [closeTarget, setCloseTarget] = useState(null)
+  const [updateMatter, { isLoading: updating }] = useUpdateMatterMutation()
+
+  const label = (matter) => `${matter.number} · ${matter.name}`
+  const failed = (title, err) => {
+    if (!isHandledGlobally(err)) toast.error(title, { description: err?.data?.message || 'Please try again.' })
+  }
+
+  // Edit details dialog: { saved } or { fieldErrors } so the dialog can show them
+  const saveDetails = async (changes) => {
+    try {
+      await updateMatter({ crmMatterId: editing.crmMatterId, ...changes }).unwrap()
+      toast.success('Matter updated', { description: label(editing) })
+      return { saved: true }
+    } catch (err) {
+      const details = err?.data?.details
+      if (details && typeof details === 'object' && Object.keys(details).length > 0) return { saved: false, fieldErrors: details }
+      failed("Couldn't update the matter", err)
+      return { saved: false }
+    }
+  }
+
+  const setStatus = async (matter, status) => {
+    try {
+      await updateMatter({ crmMatterId: matter.crmMatterId, status }).unwrap()
+      toast.success(status === 'Closed' ? 'Matter closed' : 'Matter reopened', { description: label(matter) })
+      setCloseTarget(null)
+    } catch (err) {
+      failed(status === 'Closed' ? "Couldn't close the matter" : "Couldn't reopen the matter", err)
+    }
+  }
+  // Closing asks first; reopening doesn't
+  const onSetStatus = (matter, status) => (status === 'Closed' ? setCloseTarget(matter) : setStatus(matter, status))
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), SEARCH_DELAY_MS)
@@ -147,7 +199,7 @@ function Matters() {
                 <span className="w-9" />
               </div>
               <ul aria-label="Matters" className={`flex flex-col divide-y divide-divider transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
-                {pageMatters.map((matter) => <MatterRow key={matter.id} matter={matter} onInvite={openInvite} />)}
+                {pageMatters.map((matter) => <MatterRow key={matter.id} matter={matter} onInvite={openInvite} onEdit={setEditing} onSetStatus={onSetStatus} />)}
               </ul>
             </>
           ) : (
@@ -162,6 +214,19 @@ function Matters() {
         )}
       </Section>
 
+      <EditMatterDialog open={Boolean(editing)} matter={editing} onSave={saveDetails} onClose={() => setEditing(null)} />
+      <ConfirmDialog
+        open={Boolean(closeTarget)}
+        icon={LockIcon}
+        title="Close this matter?"
+        confirmLabel="Close matter"
+        loading={updating}
+        loadingLabel="Closing…"
+        onConfirm={() => setStatus(closeTarget, 'Closed')}
+        onCancel={() => setCloseTarget(null)}
+      >
+        {closeTarget && `${label(closeTarget)} moves to Closed. No new clients can be invited until it's reopened.`}
+      </ConfirmDialog>
       <InviteUserDialog open={inviteOpen} onClose={closeInvite} crmMatterId={inviteCrmMatterId} matterLabel={inviteMatterLabel} onInvite={invite} />
     </Page>
   )

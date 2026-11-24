@@ -9,6 +9,9 @@ export const toAdminMatter = (matter) => ({
   name: matter.name || 'Untitled matter',
   status: matter.status,
   stage: matter.stage || '—',
+  // As stored, for editing (name and stage above have display fallbacks)
+  rawName: matter.name || '',
+  rawStage: matter.stage || '',
   attorney: matter.responsibleAttorney || 'No attorney assigned',
   openedOn: matter.openedOn,
   // On the matter now (accepted, pending or expired invitation); removed ones are kept apart for history

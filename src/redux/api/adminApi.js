@@ -61,6 +61,12 @@ export const adminApi = baseApi.injectEndpoints({
       transformResponse: (response) => response.data.matter,
       providesTags: ["AdminMatters"],
     }),
+    // { crmMatterId, name?, openedOn?, stage?, status? }: only what's sent changes. Returns { matter, changes }.
+    updateMatter: builder.mutation({
+      query: ({ crmMatterId, ...body }) => ({ url: `/admin/matters/${crmMatterId}`, method: "PATCH", body }),
+      transformResponse: (response) => response.data,
+      invalidatesTags: (result, error) => (error ? [] : ["AdminMatters", "AdminDashboard", "Activity"]),
+    }),
     // { id, firstName?, lastName?, email?, phone?, timezone? }. Your own email can't be changed.
     updateUser: builder.mutation({
       query: ({ id, ...body }) => ({ url: `/admin/users/${id}`, method: "PATCH", body }),
@@ -117,5 +123,5 @@ export const adminApi = baseApi.injectEndpoints({
 export const {
   useGetAdminDashboardQuery, useGetAdminUsersQuery, useLazyGetAdminUserQuery, useGetAdminUserStatsQuery, useGetAdminMattersQuery, useGetAdminMatterQuery, useInviteUserMutation, useUpdateUserMutation,
   useRemoveMatterContactMutation, useDisableUserAccessMutation, useEnableUserAccessMutation, useResendUserInvitationMutation,
-  useSetUserMfaRequiredMutation, useResetUserMfaMutation,
+  useSetUserMfaRequiredMutation, useResetUserMfaMutation, useUpdateMatterMutation,
 } = adminApi;

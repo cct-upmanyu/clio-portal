@@ -6,7 +6,9 @@ import SignOutDialog from '../../components/layout/SignOutDialog'
 import Spinner from '../../components/ui/Spinner'
 import { BriefcaseIcon, SignOutIcon, WarningIcon } from '../../components/ui/icons'
 import { firm } from '../../data/sampleData'
+import InvitationList from '../../components/layout/InvitationList'
 import { useAcceptInvitation } from '../../hooks/useAcceptInvitation'
+import { useMatters } from '../../hooks/useMatters'
 import { useVerifyMatterInvitationQuery } from '../../redux/api/matterApi'
 import { isHandledGlobally } from '../../redux/api/baseApi'
 
@@ -19,6 +21,7 @@ function MatterInvite() {
   const navigate = useNavigate()
   const { data, error, isLoading } = useVerifyMatterInvitationQuery(token)
   const { accept, acceptingId } = useAcceptInvitation()
+  const { invitations } = useMatters()
   const [confirmSignOut, setConfirmSignOut] = useState(false)
 
   const signOut = (
@@ -38,6 +41,28 @@ function MatterInvite() {
           <Spinner className="size-6" />
           <span className="text-[15px] font-medium text-ink">Checking your invitation…</span>
         </div>
+      </AuthLayout>
+    )
+  }
+
+  // Each new invitation email replaces the link in the previous one. An old (or expired) link while the
+  // invitation is still pending: say so and offer the pending invitations right here.
+  const reason = error?.data?.details?.reason
+  if ((reason === 'INVALID' || reason === 'EXPIRED') && invitations.length > 0) {
+    return (
+      <AuthLayout>
+        <div className="flex size-12 items-center justify-center rounded-xl bg-brand-soft text-brand">
+          <BriefcaseIcon className="size-6" />
+        </div>
+        <AuthHeading title={reason === 'EXPIRED' ? 'This invitation link has expired' : 'This invitation link has been replaced'}>
+          {reason === 'EXPIRED'
+            ? 'The link has expired, but you still have an invitation waiting. You can accept it here.'
+            : 'A newer invitation email was sent after this one, so this link no longer works. You can accept your invitation here.'}
+        </AuthHeading>
+        <div className="rounded-lg border border-line">
+          <InvitationList invitations={invitations} onAccepted={() => navigate('/', { replace: true })} />
+        </div>
+        <Link to="/" replace className={secondaryButtonClass}>Go to your portal</Link>
       </AuthLayout>
     )
   }

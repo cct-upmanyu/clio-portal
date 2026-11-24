@@ -46,6 +46,11 @@ export function describeActivity(event, { inMatter = false, viewer = 'firm' } = 
       return { icon: UserCheckIcon, module: 'invitation', text: [subject, ' accepted the invitation', ...toMatter] }
     case 'matter.contact_removed':
       return { icon: UserXIcon, module: 'access', text: [actor, ' removed ', subject, ...fromMatter] }
+    case 'matter.updated': {
+      const FIELD_LABELS = { name: 'name', openedOn: 'opened date', stage: 'stage', status: 'status' }
+      const changes = (event.details?.changes || []).map((c) => `${FIELD_LABELS[c.field] || c.field} to ${c.to ?? 'none'}`).join(' and ')
+      return { icon: EditIcon, module: 'other', text: [actor, changes ? ` changed the ${changes}` : ' updated the matter', ...onMatter] }
+    }
     case 'user.access_disabled':
       return { icon: UserXIcon, module: 'access', text: [actor, ' disabled ', subject, '’s access'] }
     case 'user.access_enabled':
