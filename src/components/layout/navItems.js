@@ -1,4 +1,4 @@
-import { BillIcon, CalendarIcon, DashboardIcon, DocumentsIcon, HomeIcon, MattersIcon, MessageIcon, TaskIcon, TimelineIcon, UsersIcon } from '../ui/icons'
+import { CalendarIcon, DashboardIcon, DocumentsIcon, HomeIcon, MattersIcon, MessageIcon, TaskIcon, TimelineIcon, UsersIcon } from '../ui/icons'
 
 // Shared by the desktop Sidebar and the mobile drawer.
 // Badge counts come from MainNav (unread messages for the selected matter)
@@ -9,7 +9,8 @@ export const NAV_ITEMS = [
   { to: '/documents', label: 'Documents', icon: DocumentsIcon },
   { to: '/events', label: 'Events', icon: CalendarIcon },
   { to: '/timeline', label: 'Timeline', icon: TimelineIcon },
-  { to: '/bills', label: 'Bills', icon: BillIcon },
+  // Bills is hidden for now. To bring it back, add this item (and import BillIcon) and the /bills route in App.jsx:
+  // { to: '/bills', label: 'Bills', icon: BillIcon },
 ]
 
 export const ADMIN_NAV_ITEMS = [
