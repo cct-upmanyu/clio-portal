@@ -28,15 +28,15 @@ const CONFIRMS = {
   resetMfa: (user, self) => ({
     icon: ShieldOffIcon, tone: 'danger', title: self ? 'Reset your 2FA?' : 'Reset 2FA?', confirmLabel: 'Reset',
     body: self
-      ? `This removes your authenticator apps and backup codes. ${user.mfaRequired ? "You'll set up a new authenticator the next time you sign in." : 'You can sign in with just your password until you set it up again.'}`
-      : `This removes ${fullName(user)}'s authenticator apps and backup codes. ${user.mfaRequired ? "They'll set up a new authenticator the next time they sign in." : 'They can sign in with just their password until they set it up again.'}`,
+      ? `This removes your passkeys, authenticator apps and backup codes. ${user.mfaRequired ? "You'll set up two-step verification again the next time you sign in." : 'You can sign in with just your password until you set it up again.'}`
+      : `This removes ${fullName(user)}'s passkeys, authenticator apps and backup codes. ${user.mfaRequired ? "They'll set up two-step verification again the next time they sign in." : 'They can sign in with just their password until they set it up again.'}`,
     run: 'resetMfa', done: '2FA reset',
   }),
   stopRequiringMfa: (user, self) => ({
     icon: ShieldOffIcon, tone: 'danger', title: 'Stop requiring 2FA?', confirmLabel: 'Stop requiring',
     body: self
-      ? "2FA is turned off for you: your authenticator apps and backup codes are removed, and you'll sign in with just your password or an emailed code. You can set it up again in Security settings."
-      : `2FA is turned off for ${fullName(user)}: their authenticator apps and backup codes are removed, and they'll sign in with just their password or an emailed code. They can set it up again in their Security settings.`,
+      ? "2FA is turned off for you: your passkeys, authenticator apps and backup codes are removed, and you'll sign in with just your password or an emailed code. You can set it up again in Security settings."
+      : `2FA is turned off for ${fullName(user)}: their passkeys, authenticator apps and backup codes are removed, and they'll sign in with just their password or an emailed code. They can set it up again in their Security settings.`,
     run: 'stopRequiringMfa', done: '2FA is no longer required',
   }),
 }

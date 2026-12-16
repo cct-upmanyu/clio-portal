@@ -14,6 +14,7 @@ export const codeErrorMessage = (err) => {
 // Errors the form itself should explain (inline, or by going back a step)
 const INLINE_CODES = [
   'INVALID_MFA_CODE', 'INVALID_PASSWORD', 'PASSWORD_REQUIRED', 'VALIDATION_FAILED', 'STEP_UP_REQUIRED', 'MFA_SETUP_NOT_STARTED',
+  'INVALID_PASSKEY', 'PASSKEY_NOT_STARTED', 'INVALID_PASSKEY_RESPONSE', 'PASSKEY_ALREADY_REGISTERED', 'NO_PASSKEY', 'NO_AUTHENTICATOR_APP',
 ]
 
 // For errors from the "confirm it's you" endpoints. Returns true if it dealt with `err`
@@ -31,7 +32,10 @@ export function useStepUpFailureHandler(onClose) {
       dispatch(clearAuth())
       return true
     }
-    if (['STEP_UP_RATE_LIMITED', 'MFA_FACTOR_LIMIT', 'MFA_NOT_SET_UP', 'PASSWORD_NOT_SET', 'MFA_LAST_FACTOR', 'MFA_FACTOR_NOT_FOUND'].includes(code)) {
+    if ([
+      'STEP_UP_RATE_LIMITED', 'MFA_FACTOR_LIMIT', 'MFA_NOT_SET_UP', 'PASSWORD_NOT_SET', 'MFA_LAST_FACTOR', 'MFA_FACTOR_NOT_FOUND',
+      'MFA_NO_OTHER_PASSKEY', 'MFA_NO_OTHER_AUTHENTICATOR_APP',
+    ].includes(code)) {
       toast.error('Could not continue', { description: message })
       onClose()
       return true

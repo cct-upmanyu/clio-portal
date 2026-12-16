@@ -71,6 +71,7 @@ function RegenerateBackupCodesDialog({ open, onClose, email, remaining }) {
           formId={FORM_ID}
           notice={notice}
           intro="To generate new backup codes, enter a code from your authenticator app."
+          passkeyIntro="To generate new backup codes, confirm it's you with your passkey."
           onConfirmed={generate}
           onClose={onClose}
         />

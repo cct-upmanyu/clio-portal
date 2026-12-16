@@ -2,13 +2,15 @@ import { useState } from 'react'
 import Button from '../../components/ui/Button'
 import Section from '../../components/ui/Section'
 import Spinner from '../../components/ui/Spinner'
-import { InfoIcon, KeyIcon, PlusIcon, RefreshIcon, ShieldIcon } from '../../components/ui/icons'
+import { InfoIcon, KeyIcon, PasskeyIcon, PlusIcon, RefreshIcon, ShieldIcon } from '../../components/ui/icons'
 import AddAuthenticatorDialog from '../../components/settings/AddAuthenticatorDialog'
+import AddPasskeyDialog from '../../components/settings/AddPasskeyDialog'
 import RegenerateBackupCodesDialog from '../../components/settings/RegenerateBackupCodesDialog'
 import RemoveAuthenticatorDialog from '../../components/settings/RemoveAuthenticatorDialog'
 import { useGetMfaFactorsQuery } from '../../redux/api/authApi'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { formatDate, formatShort } from '../../utils/dates'
+import { factorName, factorType, passkeysSupported } from '../../utils/passkeys'
 
 const LOW_BACKUP_CODES = 3
 
@@ -21,10 +23,51 @@ function StatusBadge({ on }) {
   )
 }
 
+function FactorList({ title, factors, canRemove, onRemove }) {
+  if (factors.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted">{title}</h3>
+      <ul className="flex flex-col divide-y divide-divider rounded-lg border border-line">
+        {factors.map((factor) => {
+          const passkey = factorType(factor) === 'passkey'
+          const Icon = passkey ? PasskeyIcon : ShieldIcon
+          return (
+            <li key={factor.id} className="flex items-center gap-3 px-4 py-3">
+              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Icon className="size-[18px]" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-semibold">{factorName(factor)}</span>
+                  {passkey && factor.backedUp && (
+                    <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted" title="Synced across your devices with iCloud Keychain, Google Password Manager or similar">
+                      Synced
+                    </span>
+                  )}
+                </span>
+                <span className="text-xs text-muted">
+                  {factor.addedAt ? `Added ${formatDate(factor.addedAt)}` : 'Added'}
+                  {factor.lastUsedAt && ` · Last used ${formatShort(factor.lastUsedAt)}`}
+                </span>
+              </span>
+              {canRemove && (
+                <Button variant="dangerOutline" size="sm" onClick={() => onRemove(factor)} aria-label={`Remove ${factorName(factor)}`}>
+                  Remove
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function SecuritySettings() {
   const { data, isLoading } = useGetMfaFactorsQuery()
   const { email } = useCurrentUser()
-  // 'enable' | 'add' | 'codes' | null; a new key per opening so each dialog starts from step 1
+  // 'enable' | 'add' | 'enablePasskey' | 'addPasskey' | 'codes' | null; a new key per opening so each dialog starts from step 1
   const [dialog, setDialog] = useState(null)
   const [dialogKey, setDialogKey] = useState(0)
 
@@ -32,8 +75,13 @@ function SecuritySettings() {
 
   const mfa = data?.data
   const atLimit = mfa && mfa.factors.length >= mfa.maxFactors
-  // At least one authenticator must stay while two-step verification is on
+  // At least one authenticator or passkey must stay while two-step verification is on
   const canRemove = mfa && mfa.factors.length > 1
+  // This browser can use passkeys, and the server offers them (it sends `methods` only since it does)
+  const canUsePasskeys = passkeysSupported() && Array.isArray(mfa?.methods)
+
+  const passkeys = mfa ? mfa.factors.filter((factor) => factorType(factor) === 'passkey') : []
+  const apps = mfa ? mfa.factors.filter((factor) => factorType(factor) !== 'passkey') : []
 
   const openDialog = (name) => {
     setDialogKey((k) => k + 1)
@@ -51,11 +99,19 @@ function SecuritySettings() {
               {mfa && <StatusBadge on={mfa.mfaEnabled} />}
             </h2>
             <p className="max-w-[560px] text-[13px] leading-normal text-muted">
-              After your password, you'll enter a code from an authenticator app. This keeps your matters safe even if someone learns your password.
+              After your password, you'll confirm it's you with a passkey (Face ID, Touch ID, Windows Hello) or a code from an
+              authenticator app. This keeps your matters safe even if someone learns your password.
             </p>
           </div>
           {mfa?.mfaEnabled && (
-            <Button icon={PlusIcon} onClick={() => openDialog('add')} disabled={atLimit}>Add authenticator</Button>
+            <div className="flex flex-wrap gap-2">
+              {canUsePasskeys && (
+                <Button icon={PasskeyIcon} onClick={() => openDialog('addPasskey')} disabled={atLimit}>Add passkey</Button>
+              )}
+              <Button variant={canUsePasskeys ? 'secondary' : 'primary'} icon={PlusIcon} onClick={() => openDialog('add')} disabled={atLimit}>
+                Add authenticator app
+              </Button>
+            </div>
           )}
         </div>
 
@@ -68,48 +124,28 @@ function SecuritySettings() {
               You don't have two-step verification turned on. Turn it on for extra protection. Once it's on, only your
               attorney's office can turn it off.
             </p>
-            <Button icon={ShieldIcon} onClick={() => openDialog('enable')}>Turn on</Button>
+            <div className="flex flex-wrap gap-2">
+              {canUsePasskeys && (
+                <Button icon={PasskeyIcon} onClick={() => openDialog('enablePasskey')}>Turn on with a passkey</Button>
+              )}
+              <Button variant={canUsePasskeys ? 'secondary' : 'primary'} icon={ShieldIcon} onClick={() => openDialog('enable')}>
+                {canUsePasskeys ? 'Use an authenticator app' : 'Turn on'}
+              </Button>
+            </div>
           </div>
         ) : (
           <>
-            <div className="flex flex-col gap-2">
-              <h3 className="text-[13px] font-semibold uppercase tracking-[0.06em] text-muted">Authenticator apps</h3>
-              <ul className="flex flex-col divide-y divide-divider rounded-lg border border-line">
-                {mfa.factors.map((factor) => (
-                  <li key={factor.id} className="flex items-center gap-3 px-4 py-3">
-                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                      <ShieldIcon className="size-[18px]" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-semibold">{factor.label || 'Authenticator app'}</span>
-                      <span className="text-xs text-muted">
-                        {factor.addedAt ? `Added ${formatDate(factor.addedAt)}` : 'Added'}
-                        {factor.lastUsedAt && ` · Last used ${formatShort(factor.lastUsedAt)}`}
-                      </span>
-                    </span>
-                    {canRemove && (
-                      <Button
-                        variant="dangerOutline"
-                        size="sm"
-                        onClick={() => setRemoving(factor)}
-                        aria-label={`Remove ${factor.label || 'Authenticator app'}`}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {atLimit ? (
-                <p className="text-xs text-muted">
-                  You've reached the limit of {mfa.maxFactors} authenticators. Remove one to add another.
-                </p>
-              ) : !canRemove && (
-                <p className="text-xs text-muted">
-                  You need at least one authenticator. To replace this one, add the new one first, then remove the old one.
-                </p>
-              )}
-            </div>
+            <FactorList title="Passkeys" factors={passkeys} canRemove={canRemove} onRemove={setRemoving} />
+            <FactorList title="Authenticator apps" factors={apps} canRemove={canRemove} onRemove={setRemoving} />
+            {atLimit ? (
+              <p className="text-xs text-muted">
+                You've reached the limit of {mfa.maxFactors} passkeys and authenticator apps. Remove one to add another.
+              </p>
+            ) : !canRemove && (
+              <p className="text-xs text-muted">
+                You need at least one passkey or authenticator app. To replace this one, add the new one first, then remove the old one.
+              </p>
+            )}
 
             <div className="flex items-center gap-3 rounded-lg border border-line px-4 py-3">
               <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-body">
@@ -127,18 +163,26 @@ function SecuritySettings() {
             </div>
 
             <p className="text-xs leading-normal text-muted">
-              Got a new phone? Choose <strong className="font-semibold text-body">Add authenticator</strong> and confirm with your current app or a backup code.
-              If you have neither, contact your attorney's office to reset two-step verification. Only your attorney's office can turn it off.
+              Got a new phone or computer? Add a passkey or authenticator app on it, and confirm with one you already have or a backup code.
+              If you have none of these, contact your attorney's office to reset two-step verification. Only your attorney's office can turn it off.
             </p>
           </>
         )}
       </Section>
 
       {removing && (
-        <RemoveAuthenticatorDialog key={removing.id} factor={removing} onClose={() => setRemoving(null)} />
+        <RemoveAuthenticatorDialog
+          key={removing.id}
+          factor={removing}
+          otherFactors={(mfa?.factors || []).filter((factor) => factor.id !== removing.id)}
+          onClose={() => setRemoving(null)}
+        />
       )}
       {(dialog === 'add' || dialog === 'enable') && (
         <AddAuthenticatorDialog key={dialogKey} open onClose={closeDialog} enabling={dialog === 'enable'} email={email} />
+      )}
+      {(dialog === 'addPasskey' || dialog === 'enablePasskey') && (
+        <AddPasskeyDialog key={dialogKey} open onClose={closeDialog} enabling={dialog === 'enablePasskey'} email={email} />
       )}
       {dialog === 'codes' && (
         <RegenerateBackupCodesDialog key={dialogKey} open onClose={closeDialog} email={email} remaining={mfa?.recoveryCodesRemaining ?? 0} />

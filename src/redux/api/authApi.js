@@ -74,6 +74,20 @@ export const authApi = baseApi.injectEndpoints({
     verifyMfa: builder.mutation({
       query: (body) => ({ url: "/auth/mfa/verify", method: "POST", body }),
     }),
+    // Passkeys during sign-in: /options gives what the browser prompt needs, /verify sends its result back.
+    // Each /options call is good for one /verify, so call it again for every attempt.
+    startPasskeySetup: builder.mutation({
+      query: () => ({ url: "/auth/mfa/setup/passkey/options", method: "POST" }),
+    }),
+    confirmPasskeySetup: builder.mutation({
+      query: (body) => ({ url: "/auth/mfa/setup/passkey/verify", method: "POST", body }),
+    }),
+    startPasskeyChallenge: builder.mutation({
+      query: () => ({ url: "/auth/mfa/passkey/options", method: "POST" }),
+    }),
+    verifyPasskeyChallenge: builder.mutation({
+      query: (body) => ({ url: "/auth/mfa/passkey/verify", method: "POST", body }),
+    }),
     // Signed in: manage authenticators. Adding one needs a fresh identity check (mfaStepUp) first.
     getMfaFactors: builder.query({ query: () => "/auth/mfa/factors", providesTags: ["MfaFactors"] }),
     mfaStepUp: builder.mutation({
@@ -88,9 +102,29 @@ export const authApi = baseApi.injectEndpoints({
       query: ({ factorId, code }) => ({ url: `/auth/mfa/factors/${factorId}/verify`, method: "POST", body: { code } }),
       invalidatesTags: ["MfaFactors"],
     }),
-    // `code` must come from one of the user's other authenticators
+    // "Confirm it's you" with a passkey: these options, then mfaStepUp({ passkey })
+    stepUpPasskeyOptions: builder.mutation({
+      query: () => ({ url: "/auth/mfa/step-up/passkey/options", method: "POST" }),
+    }),
+    // Adding a passkey (after step-up)
+    startAddPasskey: builder.mutation({
+      query: () => ({ url: "/auth/mfa/factors/passkey/options", method: "POST" }),
+    }),
+    verifyNewPasskey: builder.mutation({
+      query: (body) => ({ url: "/auth/mfa/factors/passkey/verify", method: "POST", body }),
+      invalidatesTags: ["MfaFactors"],
+    }),
+    // Options listing the user's OTHER passkeys, to confirm removing `factorId` with one of them
+    removeFactorPasskeyOptions: builder.mutation({
+      query: ({ factorId }) => ({ url: `/auth/mfa/factors/${factorId}/remove/passkey/options`, method: "POST" }),
+    }),
+    // Proof from one of the user's OTHER factors: `code` (another authenticator app) or `passkey` (another passkey)
     removeFactor: builder.mutation({
-      query: ({ factorId, code }) => ({ url: `/auth/mfa/factors/${factorId}/remove`, method: "POST", body: { code } }),
+      query: ({ factorId, code, passkey }) => ({
+        url: `/auth/mfa/factors/${factorId}/remove`,
+        method: "POST",
+        body: passkey ? { passkey } : { code },
+      }),
       invalidatesTags: ["MfaFactors"],
     }),
     regenerateRecoveryCodes: builder.mutation({
@@ -127,4 +161,12 @@ export const {
   useVerifyNewFactorMutation,
   useRegenerateRecoveryCodesMutation,
   useRemoveFactorMutation,
+  useStartPasskeySetupMutation,
+  useConfirmPasskeySetupMutation,
+  useStartPasskeyChallengeMutation,
+  useVerifyPasskeyChallengeMutation,
+  useStepUpPasskeyOptionsMutation,
+  useStartAddPasskeyMutation,
+  useVerifyNewPasskeyMutation,
+  useRemoveFactorPasskeyOptionsMutation,
 } = authApi;

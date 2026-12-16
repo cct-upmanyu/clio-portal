@@ -83,7 +83,7 @@ function SetPassword() {
   }
 
   return (
-    <AuthLayout footer={details.mfaRequired ? 'Next, you\'ll set up an authenticator app to protect your account.' : undefined}>
+    <AuthLayout footer={details.mfaRequired ? 'Next, you\'ll set up two-step verification to protect your account.' : undefined}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold text-muted">Step 2 of {totalSteps}</span>
         <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-muted">Optional</span>

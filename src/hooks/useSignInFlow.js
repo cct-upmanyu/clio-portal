@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isHandledGlobally } from '../redux/api/baseApi'
 import { setAuthUser } from '../redux/slices/authSlice'
+import { PasskeyPromptError } from '../utils/passkeys'
 import { toast } from '../utils/toast'
 
 const MFA_PATHS = { mfa_setup: '/login/mfa/setup', mfa_challenge: '/login/mfa' }
@@ -53,12 +54,19 @@ export function emailCodeErrorMessage(err) {
     : err.data.message
 }
 
-// Shared handling for /auth/mfa errors. Returns the message to show under the code field, if any.
+// Server errors about the passkey itself, shown as they come under the passkey button
+const PASSKEY_INLINE_CODES = ['PASSKEY_NOT_STARTED', 'NO_PASSKEY', 'NO_AUTHENTICATOR_APP', 'INVALID_PASSKEY_RESPONSE', 'PASSKEY_ALREADY_REGISTERED']
+
+// Shared handling for /auth/mfa errors (and passkey prompt errors). Returns the message to show under
+// the code field or passkey button, if any.
 export function useMfaErrorHandler() {
   const navigate = useNavigate()
   const location = useLocation()
 
   return useCallback((err) => {
+    // The browser's passkey prompt: nothing reached the server
+    if (err instanceof PasskeyPromptError) return err.message
+
     const code = err?.data?.code
     const backToLogin = () => navigate('/login', { replace: true, state: { from: location.state?.from } })
 
@@ -66,15 +74,17 @@ export function useMfaErrorHandler() {
       toast.warning('Your sign-in has timed out', { description: 'Please sign in again to continue.' })
       backToLogin()
     } else if (code === 'MFA_TOO_MANY_ATTEMPTS') {
-      toast.error('Too many incorrect codes', { description: 'For your security, please sign in again.' })
+      toast.error('Too many incorrect attempts', { description: 'For your security, please sign in again.' })
       backToLogin()
     } else if (code === 'MFA_WRONG_STEP') {
       navigate(MFA_PATHS[err.data.details?.expected] || '/login', { replace: true, state: location.state })
-    } else if (code === 'INVALID_MFA_CODE') {
+    } else if (code === 'INVALID_MFA_CODE' || code === 'INVALID_PASSKEY') {
       const remaining = err.data.details?.attemptsRemaining
       return remaining === undefined
         ? err.data.message
         : `${err.data.message} ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} left.`
+    } else if (PASSKEY_INLINE_CODES.includes(code)) {
+      return err.data.message
     } else if (!isHandledGlobally(err)) {
       toast.error('Verification failed', { description: err?.data?.message || 'Please try again.' })
     }
